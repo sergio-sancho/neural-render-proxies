@@ -1,0 +1,64 @@
+/* quickbar.css — styling for the optional QuickControlPanel (js/QuickControlPanel.js).
+   Self-contained and injected by that module only when active (body.quickbar-on),
+   so it never affects the app when the quick bar is disabled. All selectors are
+   scoped to .qcp-* / body.quickbar-on; nothing here overrides core layout. */
+
+.qcp-col { display: none; }
+
+/* The button column only makes sense in the vertical landscape strip (mobile):
+   a tall 46px drawer edge with the ? at the top, leaving the rest free.
+   Portrait's handle is a short horizontal bar with no room, and on desktop
+   the handle is hidden entirely. */
+@media (orientation: landscape) {
+    body.mobile.quickbar-on .qcp-col {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        top: 46px;            /* clear of #sheet-help-btn (top:10) */
+        bottom: 46px;         /* symmetric with the top inset */
+        z-index: 2;
+        pointer-events: none; /* empty gaps fall through to the handle (tap = toggle sheet) */
+    }
+    /* The grab-bar is redundant once the column fills the strip's middle. */
+    body.mobile.quickbar-on #sheet-handle .handle-bar { display: none; }
+}
+
+.qcp-btn {
+    pointer-events: auto;   /* re-enable on the buttons themselves (col is none) */
+    width: 30px; height: 30px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--border); border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-secondary);
+    font-size: 15px; font-weight: 700; line-height: 1;
+    cursor: pointer; touch-action: manipulation;
+    -webkit-user-select: none; user-select: none;
+}
+.qcp-btn:hover { color: var(--text); border-color: var(--text-secondary); }
+.qcp-btn:active { background: rgba(255, 255, 255, 0.16); }
+.qcp-btn.qcp-disabled { opacity: 0.3; pointer-events: none; cursor: default; }
+/* Active latched mode (e.g. quad aim/look-at): highlighted yellow. */
+.qcp-btn.qcp-active { background: #f5c518; color: #000; border-color: #f5c518; }
+.qcp-btn.qcp-active:hover { color: #000; border-color: #fff; }
+
+/* Popover: mounted on <body> (the strip is overflow:hidden), positioned beside
+   the button in JS. Sits above the side panel. */
+.qcp-pop {
+    position: fixed;
+    z-index: 80;
+    background: rgba(28, 28, 28, 0.97);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+    display: flex; flex-direction: column; gap: 8px;
+}
+.qcp-wheel { width: 110px; height: 110px; touch-action: none; display: block; }
+.qcp-pop-row { display: flex; align-items: center; gap: 8px; }
+.qcp-pop-label { width: 14px; color: var(--text-secondary); font: 12px/1 monospace; }
+.qcp-pop-slider { width: 150px; touch-action: none; }

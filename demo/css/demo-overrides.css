@@ -1,0 +1,21 @@
+/* Controls not used in this demo (loaded after style.css). */
+#export-section,
+#share-section,
+#perf-section {
+    display: none !important;
+}
+
+.control-group:has(#light-subtract),
+.control-group:has(#depth-speed) {
+    display: none !important;
+}
+
+/* Topbar back-link to the project page */
+#topbar #back-link {
+    color: var(--accent, #1772d0);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+#topbar #back-link:hover { text-decoration: underline; }

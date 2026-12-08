@@ -1,0 +1,24 @@
+{
+  "scenes": [
+    {
+      "name": "bedroom",
+      "label": "Bedroom"
+    },
+    {
+      "name": "kitchen",
+      "label": "Kitchen"
+    },
+    {
+      "name": "cbox",
+      "label": "Cornell Box"
+    },
+    {
+      "name": "living-room",
+      "label": "Living Room"
+    },
+    {
+      "name": "living-room-2",
+      "label": "Living Room 2"
+    }
+  ]
+}

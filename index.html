@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>Neural Render Proxies for Interactive and Differentiable Lighting</title>
+  <meta name="description" content="Neural Render Proxies (NRP) enable differentiable relighting of static scenes at interactive rates by decoupling rendering into path sampling and emission computation. EGSR 2026 Journal Track.">
+
+  <!-- Open Graph / social preview -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Neural Render Proxies for Interactive and Differentiable Lighting">
+  <meta property="og:description" content="Differentiable relighting of static scenes at interactive rates. EGSR 2026 Journal Track.">
+  <meta property="og:image" content="https://sergio-sancho.github.io/neural-render-proxies/static/images/og_image.jpg">
+  <meta property="og:url" content="https://sergio-sancho.github.io/neural-render-proxies/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Neural Render Proxies for Interactive and Differentiable Lighting">
+  <meta name="twitter:description" content="Differentiable relighting of static scenes at interactive rates. EGSR 2026 Journal Track.">
+  <meta name="twitter:image" content="https://sergio-sancho.github.io/neural-render-proxies/static/images/og_image.jpg">
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><text y=%2213%22 font-size=%2214%22>🧠</text></svg>">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="container">
+
+    <!-- ===== Title block ===== -->
+    <header class="title-block">
+      <h1 class="paper-title">Neural Render Proxies</h1>
+      <p class="paper-subtitle">for Interactive and Differentiable Lighting</p>
+
+      <p class="venue">EGSR 2026 <span class="muted">(Journal Track)</span> · Computer Graphics Forum</p>
+
+      <ul class="authors">
+        <li>Sergio Sancho<sup>1,2</sup></li>
+        <li>Alexander Rath<sup>2</sup></li>
+        <li>Marco Manzi<sup>2</sup></li>
+        <li>Pascal Chang<sup>1,2</sup></li>
+        <li>Amit H. Bermano<sup>1,2,3</sup></li>
+        <li>Derek Nowrouzezahrai<sup>4,5,6</sup></li>
+        <li>Markus Gross<sup>1,2</sup></li>
+        <li>Marios Papas<sup>2</sup></li>
+      </ul>
+
+      <ol class="affiliations">
+        <li><sup>1</sup>ETH Zürich</li>
+        <li><sup>2</sup>DisneyResearch|Studios</li>
+        <li><sup>3</sup>Tel Aviv University</li>
+        <li><sup>4</sup>McGill University</li>
+        <li><sup>5</sup>Mila – Quebec AI Institute</li>
+        <li><sup>6</sup>CIFAR AI Chair</li>
+      </ol>
+
+      <!-- ===== Link buttons ===== -->
+      <nav class="link-buttons" aria-label="Paper resources">
+        <a class="btn" href="https://studios.disneyresearch.com/app/uploads/2026/06/Neural-Render-Proxies-for-Interactive-and-Differentiable-Lighting-Paper.pdf" target="_blank" rel="noopener">
+          <span class="btn-icon">📄</span> Paper
+        </a>
+        <a class="btn" href="https://arxiv.org/abs/2611.17185v1" target="_blank" rel="noopener">
+          <span class="btn-icon">📦</span> arXiv
+        </a>
+        <a class="btn" href="https://www.youtube.com/watch?v=jgD5w3RM0k4" target="_blank" rel="noopener">
+          <span class="btn-icon">▶</span> Video
+        </a>
+        <a class="btn" href="demo/" title="Live WebGPU relighting demo">
+          <span class="btn-icon">✦</span> Interactive Demo
+        </a>
+      </nav>
+    </header>
+
+    <!-- ===== Teaser ===== -->
+    <figure class="teaser">
+      <div class="video-frame">
+        <iframe src="https://www.youtube.com/embed/jgD5w3RM0k4"
+                title="Neural Render Proxies for Interactive and Differentiable Lighting"
+                frameborder="0" loading="lazy"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowfullscreen></iframe>
+      </div>
+      <figcaption>
+        We train a compact network to predict transport through the scene arriving at sensor
+        locations using light-agnostic path data, allowing us to relight complex scenes. Our
+        model is interactive, has a modest memory footprint, generates high-quality and
+        temporally coherent shading, and is differentiable, admitting image-driven lighting
+        parameter optimization through otherwise non-differentiable production renderers.
+        <span class="credit">© Disney</span>
+      </figcaption>
+    </figure>
+
+    <!-- ===== Abstract (full-bleed gray band) ===== -->
+    <section class="abstract-band">
+      <div class="band-inner">
+        <h2>Abstract</h2>
+        <div class="abstract">
+          <p>
+          Within the CG animation production pipeline, the challenges artists tackle in Lighting
+          can be immense. Even minor adjustments require re-rendering massive scenes with slow
+          offline renderers; global illumination has to be sampled and complex shaders have to be
+          evaluated, leading to iteration times of minutes to hours per frame. To accelerate this
+          process, we introduce a novel <strong>neural render proxy (NRP)</strong> that enables
+          <strong>differentiable relighting</strong> of static scenes with fixed camera and
+          materials at <strong>interactive rates</strong>. Our main insight is the decoupling of
+          traditional rendering into path sampling and emission computation. From a single,
+          light-agnostic render pass, we collect light transport data in the form of path samples.
+          This enables rapidly sampling lighting conditions on the fly, and training a
+          scene-specific lightweight neural network that learns how light is transported from any
+          scene location to any image pixel. This approach is compatible with non-differentiable
+          production renderers, induces minimal memory requirements during inference, and scales
+          only with resolution and the number of light sources and parameters, but independently
+          of scene and appearance complexity. Our evaluation demonstrates interactive frame rates
+          for relighting (approximately 30–60 Hz) while closely approximating the visual fidelity
+          of ground-truth path tracing. In addition, the differentiable NRP enables fast,
+          gradient-based inverse workflows, allowing artists to efficiently solve for lighting
+          parameters from intuitive image-space edits or generative targets.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Method / Pipeline ===== -->
+    <section class="section">
+      <h2>Method</h2>
+      <figure class="figure diagram">
+        <p class="fig-above">
+          <strong>Our Pipeline.</strong> <em>Training (left):</em> we collect lighting-agnostic
+          paths from path tracing the scene, then generate denoised images with random lighting
+          conditions to serve as training data. The <em>neural render proxy (NRP; middle)</em> is a
+          lightweight MLP with hashgrid positional encoding that predicts light transport to a
+          sensor pixel from an input light.
+        </p>
+        <img src="static/images/pipeline.svg" alt="Neural Render Proxies pipeline overview">
+        <figcaption>
+          To reduce training time and avoid spectral bias, we condition the NRP on auxiliary
+          features (albedo, depth and normals) at sensor image coordinates. At
+          <em>inference time (top right)</em>, we relight the scene at interactive rates by
+          inserting virtual light sources. Since the NRP is also <em>differentiable</em>, we can
+          optimize for lighting parameters <em>(bottom right)</em> using gradient descent, driven by
+          any number of image-space guidance approaches.
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- ===== Applications ===== -->
+    <section class="section">
+      <h2>Applications</h2>
+
+      <div class="app-subsection">
+        <h3>Interactive Relighting</h3>
+        <p class="app-desc">
+          Through our interface, artists can manipulate the lights in the scene in real time, and
+          our method faithfully recovers the shadows and specular highlights the renderer would
+          produce.
+        </p>
+        <div class="apps-grid">
+          <figure class="app-item"><div class="video-frame"><video class="result-video" muted loop playsinline preload="none" poster="videos/posters/interactive_5.jpg"><source src="videos/interactive_5.mp4" type="video/mp4"></video></div></figure>
+          <figure class="app-item"><div class="video-frame"><video class="result-video" muted loop playsinline preload="none" poster="videos/posters/interactive_6.jpg"><source src="videos/interactive_6.mp4" type="video/mp4"></video></div></figure>
+          <figure class="app-item"><div class="video-frame"><video class="result-video" muted loop playsinline preload="none" poster="videos/posters/interactive_7.jpg"><source src="videos/interactive_7.mp4" type="video/mp4"></video></div></figure>
+          <figure class="app-item"><div class="video-frame"><video class="result-video" muted loop playsinline preload="none" poster="videos/posters/quad_1.jpg"><source src="videos/quad_1.mp4" type="video/mp4"></video></div></figure>
+        </div>
+      </div>
+
+      <div class="app-subsection">
+        <h3>Multi-view &amp; Multi-shot</h3>
+        <p class="app-desc">
+          Our method enables multi-view and multi-shot applications, where several neural render
+          proxies allow real-time visualization of consistent lighting setups.
+        </p>
+        <div class="apps-grid apps-grid--single">
+          <figure class="app-item"><div class="video-frame"><video class="result-video" muted loop playsinline preload="none" poster="videos/posters/multiview.jpg"><source src="videos/multiview.mp4" type="video/mp4"></video></div></figure>
+        </div>
+      </div>
+
+      <div class="app-subsection">
+        <h3>Volumes &amp; Caustics</h3>
+        <p class="app-desc">
+          Because our method caches the actual paths generated by the renderer, it naturally
+          supports complex effects such as caustics and volumes.
+        </p>
+        <div class="apps-grid">
+          <figure class="app-item"><div class="video-frame"><video class="result-video" muted loop playsinline preload="none" poster="videos/posters/volume.jpg"><source src="videos/volume.mp4" type="video/mp4"></video></div></figure>
+          <figure class="app-item"><div class="video-frame"><video class="result-video" muted loop playsinline preload="none" poster="videos/posters/caustics.jpg"><source src="videos/caustics.mp4" type="video/mp4"></video></div></figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== BibTeX ===== -->
+    <section class="section">
+      <h2>BibTeX</h2>
+      <div class="bibtex">
+        <button class="copy-btn" id="copy-bibtex" type="button">Copy</button>
+<pre id="bibtex-text">@article{Sancho2026NRP,
+  author  = {Sancho, Sergio and Rath, Alexander and Manzi, Marco and Chang, Pascal
+             and Bermano, Amit H. and Nowrouzezahrai, Derek and Gross, Markus and Papas, Marios},
+  title   = {Neural Render Proxies for Interactive and Differentiable Lighting},
+  journal = {Computer Graphics Forum},
+  year    = {2026},
+  note    = {EGSR 2026, Journal Track}
+}</pre>
+      </div>
+    </section>
+
+    <!-- ===== Footer ===== -->
+    <footer class="footer">
+      <p><em>Neural Render Proxies for Interactive and Differentiable Lighting</em> — EGSR 2026 (Journal Track).</p>
+      <p class="muted">Images © Disney.</p>
+    </footer>
+
+  </main>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

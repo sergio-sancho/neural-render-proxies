@@ -1,0 +1,326 @@
+{
+  "version": 1,
+  "image_size": [
+    680,
+    680
+  ],
+  "model": {
+    "architecture": "TinyCudaNN",
+    "n_input_dims": 13,
+    "n_output_dims": 3,
+    "use_direction_as_input": false,
+    "encoding": {
+      "otype": "Composite",
+      "nested": [
+        {
+          "otype": "Grid",
+          "type": "Hash",
+          "n_dims_to_encode": 2,
+          "n_levels": 16,
+          "n_features_per_level": 2,
+          "log2_hashmap_size": 17,
+          "base_resolution": 16,
+          "per_level_scale": 1.3,
+          "fixed_point_pos": false
+        },
+        {
+          "otype": "Identity",
+          "n_dims_to_encode": 3,
+          "n_frequencies": 6
+        },
+        {
+          "otype": "Identity",
+          "scale": 1.0,
+          "offset": 0.0
+        }
+      ],
+      "output_dims": 43,
+      "dims_split": [
+        {
+          "otype": "Grid",
+          "n_dims_to_encode": 2
+        },
+        {
+          "otype": "Identity",
+          "n_dims_to_encode": 3
+        },
+        {
+          "otype": "Identity",
+          "n_dims_to_encode": 0
+        }
+      ]
+    },
+    "hash_grid": {
+      "n_levels": 16,
+      "n_features_per_level": 2,
+      "log2_hashmap_size": 17,
+      "base_resolution": 16,
+      "per_level_scale": 1.3,
+      "n_dims_to_encode": 2,
+      "levels": [
+        {
+          "resolution": 16,
+          "table_size": 256,
+          "n_params": 512,
+          "offset": 0
+        },
+        {
+          "resolution": 21,
+          "table_size": 448,
+          "n_params": 896,
+          "offset": 512
+        },
+        {
+          "resolution": 28,
+          "table_size": 784,
+          "n_params": 1568,
+          "offset": 1408
+        },
+        {
+          "resolution": 36,
+          "table_size": 1296,
+          "n_params": 2592,
+          "offset": 2976
+        },
+        {
+          "resolution": 46,
+          "table_size": 2120,
+          "n_params": 4240,
+          "offset": 5568
+        },
+        {
+          "resolution": 60,
+          "table_size": 3600,
+          "n_params": 7200,
+          "offset": 9808
+        },
+        {
+          "resolution": 78,
+          "table_size": 6088,
+          "n_params": 12176,
+          "offset": 17008
+        },
+        {
+          "resolution": 101,
+          "table_size": 10208,
+          "n_params": 20416,
+          "offset": 29184
+        },
+        {
+          "resolution": 131,
+          "table_size": 17168,
+          "n_params": 34336,
+          "offset": 49600
+        },
+        {
+          "resolution": 170,
+          "table_size": 28904,
+          "n_params": 57808,
+          "offset": 83936
+        },
+        {
+          "resolution": 221,
+          "table_size": 48848,
+          "n_params": 97696,
+          "offset": 141744
+        },
+        {
+          "resolution": 287,
+          "table_size": 82376,
+          "n_params": 164752,
+          "offset": 239440
+        },
+        {
+          "resolution": 373,
+          "table_size": 131072,
+          "n_params": 262144,
+          "offset": 404192
+        },
+        {
+          "resolution": 485,
+          "table_size": 131072,
+          "n_params": 262144,
+          "offset": 666336
+        },
+        {
+          "resolution": 630,
+          "table_size": 131072,
+          "n_params": 262144,
+          "offset": 928480
+        },
+        {
+          "resolution": 819,
+          "table_size": 131072,
+          "n_params": 262144,
+          "offset": 1190624
+        }
+      ]
+    },
+    "network": {
+      "n_neurons": 256,
+      "n_hidden_layers": 8,
+      "activation": "ReLU",
+      "output_activation": "None",
+      "has_bias": true,
+      "layers": [
+        {
+          "type": "input",
+          "in_features": 43,
+          "padded_in": 48,
+          "out_features": 256,
+          "weight_params": 12288,
+          "weight_offset": 0
+        },
+        {
+          "type": "hidden",
+          "in_features": 256,
+          "padded_in": 256,
+          "out_features": 256,
+          "weight_params": 65536,
+          "weight_offset": 12288
+        },
+        {
+          "type": "hidden",
+          "in_features": 256,
+          "padded_in": 256,
+          "out_features": 256,
+          "weight_params": 65536,
+          "weight_offset": 77824
+        },
+        {
+          "type": "hidden",
+          "in_features": 256,
+          "padded_in": 256,
+          "out_features": 256,
+          "weight_params": 65536,
+          "weight_offset": 143360
+        },
+        {
+          "type": "hidden",
+          "in_features": 256,
+          "padded_in": 256,
+          "out_features": 256,
+          "weight_params": 65536,
+          "weight_offset": 208896
+        },
+        {
+          "type": "hidden",
+          "in_features": 256,
+          "padded_in": 256,
+          "out_features": 256,
+          "weight_params": 65536,
+          "weight_offset": 274432
+        },
+        {
+          "type": "hidden",
+          "in_features": 256,
+          "padded_in": 256,
+          "out_features": 256,
+          "weight_params": 65536,
+          "weight_offset": 339968
+        },
+        {
+          "type": "hidden",
+          "in_features": 256,
+          "padded_in": 256,
+          "out_features": 256,
+          "weight_params": 65536,
+          "weight_offset": 405504
+        },
+        {
+          "type": "output",
+          "in_features": 256,
+          "padded_in": 256,
+          "out_features": 3,
+          "padded_out": 16,
+          "weight_params": 4096,
+          "weight_offset": 471040
+        }
+      ],
+      "n_input_dims": 43
+    }
+  },
+  "scene": {
+    "positions_min": [
+      -1.0000001192092896,
+      -9.685754065458241e-08,
+      -1.000000238418579
+    ],
+    "positions_max": [
+      1.000000238418579,
+      2.0,
+      1.0
+    ],
+    "camera_origin": [
+      -0.0017163014272227883,
+      1.0017156600952148,
+      6.789999961853027
+    ],
+    "normalize_positions": false,
+    "aov_channels": 7,
+    "aov_types": [
+      "albedo",
+      "depth_normalized",
+      "normals"
+    ],
+    "density_dims": [
+      129,
+      129,
+      129
+    ],
+    "density_grid_min": [
+      -1.0078126192092896,
+      -0.007812588475644588,
+      -1.007812738418579
+    ],
+    "density_grid_max": [
+      1.007812738418579,
+      2.007812738418579,
+      1.0078126192092896
+    ],
+    "density_cell_size": 0.0156250037252903,
+    "density_clamp_margin": 0.0,
+    "density_norm_ref": 6044.0,
+    "density_percentile": 95.0,
+    "density_count_threshold": 0.02
+  },
+  "offsets": {
+    "hash_grid": [
+      0,
+      2905536
+    ],
+    "mlp_weights": [
+      2905536,
+      950272
+    ],
+    "first_vertex_positions": [
+      3855808,
+      2774400
+    ],
+    "first_hit_valid": [
+      6630208,
+      462400
+    ],
+    "aovs": [
+      7092608,
+      6473600
+    ],
+    "density_edf": [
+      13566208,
+      4293378
+    ],
+    "density_d01": [
+      17859600,
+      4293378
+    ]
+  },
+  "dtypes": {
+    "hash_grid": "float16",
+    "mlp_weights": "float16",
+    "first_vertex_positions": "float16",
+    "first_hit_valid": "uint8",
+    "aovs": "float16",
+    "density_edf": "float16",
+    "density_d01": "float16"
+  }
+}

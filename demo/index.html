@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+    <title>Interactive Relighting — Neural Render Proxies</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='14'>💡</text></svg>">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#1a1a1a">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/demo-overrides.css">
+</head>
+<body>
+    <header id="topbar">
+        <a id="back-link" href="../index.html" title="Back to Neural Render Proxies">‹ Neural Render Proxies</a>
+        <span class="title">Interactive Relighting</span>
+        <div class="scene-controls">
+            <select id="scene-select" title="Scene"></select>
+            <button id="load-scene-btn">Load</button>
+        </div>
+    </header>
+
+    <main id="layout">
+        <section id="canvas-area">
+            <div id="canvas-wrapper">
+                <canvas id="render-canvas"></canvas>
+                <canvas id="overlay-canvas"></canvas>
+            </div>
+            <div id="webgpu-error" class="hidden">
+                WebGPU is not available in this browser.<br>
+                Use Chrome or Edge 113+ (and ensure hardware acceleration is on).
+            </div>
+            <!-- Non-fatal browser-compatibility notice (filled + shown by app.js). -->
+            <div id="compat-warning" class="hidden">
+                <span id="compat-warning-text"></span>
+                <button id="compat-warning-close" title="Dismiss">&times;</button>
+            </div>
+            <!-- Transient non-fatal warnings (pipeline guards, recovery, export). -->
+            <div id="toast-container"></div>
+        </section>
+
+        <aside id="side-panel">
+            <!-- Mobile bottom-sheet handle + scene-picker host (hidden on desktop). -->
+            <div id="sheet-handle" title="Lighting controls"><button id="sheet-help-btn" type="button" aria-label="Touch controls help" title="Touch controls">?</button><div class="handle-bar"></div></div>
+            <div id="panel-content">
+            <div id="sheet-scene-host"></div>
+
+            <!-- LightListPanel mounts here: lights list, add, per-row remove -->
+            <div id="light-panel-host" class="panel-section"></div>
+
+            <div class="panel-section" id="light-section">
+                <span class="section-title">Light <span class="selected-name" id="selected-light-name"></span><span class="title-lock hidden" id="selected-light-lock" title="Locked"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg></span></span>
+                <div class="control-group lockable">
+                    <label>Color <span class="val" id="light-color-hex">#FFFFFF</span></label>
+                    <canvas id="color-wheel" width="300" height="300"></canvas>
+                </div>
+                <div class="control-group lockable">
+                    <label for="intensity">Intensity <span class="val" id="intensity-val">1.00</span></label>
+                    <input type="range" id="intensity" min="0" max="5" step="0.05" value="1.0">
+                </div>
+                <div class="control-group lockable">
+                    <label for="radius">Radius <span class="val" id="radius-val">33.34</span></label>
+                    <input type="range" id="radius" min="0.01" max="50" step="0.1" value="33.34">
+                </div>
+                <div class="control-group lockable" id="quad-controls" style="display:none">
+                    <label for="quad-yaw">Quad yaw <span class="val" id="quad-yaw-val">0°</span></label>
+                    <input type="range" id="quad-yaw" min="-180" max="180" step="1" value="0">
+                    <label for="quad-pitch">Quad pitch <span class="val" id="quad-pitch-val">0°</span></label>
+                    <input type="range" id="quad-pitch" min="-90" max="90" step="1" value="0">
+                    <label for="quad-width">Quad width <span class="val" id="quad-width-val">16</span></label>
+                    <input type="range" id="quad-width" min="1" max="50" step="0.5" value="16">
+                    <label for="quad-height">Quad height <span class="val" id="quad-height-val">16</span></label>
+                    <input type="range" id="quad-height" min="1" max="50" step="0.5" value="16">
+                </div>
+                <div class="control-group lockable">
+                    <div class="layer-row">
+                        <label class="checkbox-inline" title="Negative fill: this light subtracts within its layer (shadow- and orientation-aware)"><input type="checkbox" id="light-subtract"> Subtract</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel-section" id="view-section">
+                <div class="control-group">
+                    <label for="exposure">Exposure <span class="val" id="exposure-val">1.00</span></label>
+                    <input type="range" id="exposure" min="0.1" max="4" step="0.05" value="1" title="Global exposure — R / Shift+R to adjust">
+                </div>
+                <div class="control-group checkbox-row">
+                    <label><input type="checkbox" id="show-spheres" checked> Show spheres</label>
+                </div>
+                <div class="control-group">
+                    <label for="depth-speed">Scroll speed <span class="val" id="depth-speed-val">0.10</span></label>
+                    <input type="range" id="depth-speed" min="0.01" max="0.5" step="0.01" value="0.1">
+                </div>
+            </div>
+
+            <div class="panel-section" id="export-section">
+                <span class="section-title">Export as…</span>
+                <div class="control-group button-row">
+                    <button id="export-png" title="Waits for full quality, then downloads the composite as shown">PNG</button>
+                    <button id="export-exr" title="Linear unclamped HDR with the light setup embedded in the header">EXR</button>
+                </div>
+            </div>
+
+            <div class="panel-section" id="share-section">
+                <span class="section-title">Share</span>
+                <div class="control-group button-row">
+                    <button id="copy-link" title="Copy a link that reopens this scene with the current lighting setup">Copy link</button>
+                </div>
+            </div>
+
+            <details class="panel-section" id="perf-section">
+                <summary>
+                    <span class="section-title"><span class="chevron">▸</span> Advanced settings</span>
+                    <span class="summary-badge" id="perf-mode-badge">Auto</span>
+                </summary>
+                <div class="details-body">
+                    <div class="control-group">
+                        <label for="draft-mode">Draft mode (while dragging)</label>
+                        <select id="draft-mode">
+                            <option value="auto" selected>Auto (≥30 fps)</option>
+                            <option value="quarter">Quarter</option>
+                            <option value="checkerboard">Checkerboard</option>
+                            <option value="downscale-box">Downscale ½ (box)</option>
+                            <option value="downscale-bilinear">Downscale ½ (bilinear)</option>
+                            <option value="downscale-bicubic">Downscale ½ (bicubic)</option>
+                            <option value="downscale3-box">Downscale ⅓ (box)</option>
+                            <option value="downscale3-bilinear">Downscale ⅓ (bilinear)</option>
+                            <option value="downscale3-bicubic">Downscale ⅓ (bicubic)</option>
+                        </select>
+                    </div>
+                    <div class="control-group checkbox-row">
+                        <label><input type="checkbox" id="drag-f16"> f16 during dragging</label>
+                    </div>
+                    <div class="control-group checkbox-row">
+                        <label title="Store the encoding cache as packed fp16 — half the VRAM (lets bigger scenes fit on phones). Bit-identical while dragging; reloads the scene.">
+                            <input type="checkbox" id="fp16-cache"> fp16 encoding cache (½ VRAM)</label>
+                    </div>
+                    <div class="control-group" id="density-thr-group">
+                        <label for="density-thr">Grid threshold <span class="val" id="density-thr-val">–</span></label>
+                        <input type="range" id="density-thr" min="0" max="0.2" step="0.005" value="0.02" title="Free-mode movement clamp: how dense the scene must be for a light to enter. 0 = no walls. Defaults to the scene's baked value.">
+                    </div>
+                    <div class="control-group checkbox-row">
+                        <label title="Keep the current lights when loading a scene. Across light types, only colour, intensity, and position are kept.">
+                            <input type="checkbox" id="preserve-lights"> Preserve lights on scene load</label>
+                    </div>
+                    <div class="control-group">
+                        <button id="health-btn" title="GPU and scene report (copyable)">Diagnostics…</button>
+                    </div>
+                </div>
+            </details>
+            </div><!-- /panel-content -->
+        </aside>
+    </main>
+
+    <!-- Touch-controls help, opened by the ? on the sheet handle. -->
+    <div id="gesture-help" aria-hidden="true">
+        <div class="gesture-help-card">
+            <div class="gesture-help-cols">
+                <div class="gesture-help-col">
+                    <h2>Touch controls</h2>
+                    <ul>
+                        <li><b>Tap a light</b> — select it</li>
+                        <li><b>Tap / drag</b> — move the selected light</li>
+                        <li><b>Vertical pinch</b> (fingers stacked) — light <b>depth</b> · spread = toward camera</li>
+                        <li><b>Horizontal pinch</b> (side by side) — light <b>radius</b> · spread = bigger</li>
+                        <li><b>Double-tap</b> — snap the light to the surface</li>
+                        <li><b>Tap the handle</b> — open / close the controls panel</li>
+                    </ul>
+                </div>
+                <div class="gesture-help-divider" aria-hidden="true"></div>
+                <div class="gesture-help-col">
+                    <h2>Quick menu</h2>
+                    <ul>
+                        <li><b>+</b> — add a light, then tap a point to drop it on the surface (yellow while armed)</li>
+                        <li><b>−</b> — remove the selected light</li>
+                        <li><b>🎨</b> — light colour</li>
+                        <li><b>💡</b> — light intensity</li>
+                        <li><b>☀</b> — global exposure (overall brightness)</li>
+                        <li><b>⤢</b> — light size (sphere radius · quad width / height)</li>
+                        <li><b>⇕</b> — light depth (toward / away from camera)</li>
+                        <li><b>🎯</b> — quad only: aim the light at a tapped point</li>
+                        <li><b>S</b> — snap to surface (yellow = on surface · off = free depth)</li>
+                        <li><b>👁</b> — hide / show the selected light</li>
+                        <li><b>🔒</b> — lock / unlock the selected light</li>
+                        <li><b>⬚</b> — show / hide all gizmos &amp; overlays</li>
+                    </ul>
+                </div>
+            </div>
+            <p class="gesture-help-dismiss">Tap anywhere to close</p>
+        </div>
+    </div>
+
+    <footer id="statusbar">
+        <span id="status-text">Initializing…</span>
+        <span class="hint">Click place · drag move · scroll depth (⇧ = radius) · S mode · arrows nudge (⇧ ×10) · 1–9 select · ⌦ remove · hold B = unlit scene · R ±exposure</span>
+    </footer>
+
+    <script type="module" src="js/app.js"></script>
+</body>
+</html>
