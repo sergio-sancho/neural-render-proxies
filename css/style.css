@@ -79,6 +79,8 @@ a:hover, a:focus { color: var(--accent-hover); }
   font-size: 18px;
 }
 .authors li sup { color: var(--muted); font-size: 0.7em; }
+.authors a { color: var(--accent); text-decoration: none; }
+.authors a:hover { color: var(--accent-hover); }
 
 .affiliations {
   list-style: none;
