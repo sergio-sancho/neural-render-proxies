@@ -110,16 +110,21 @@ a:hover, a:focus { color: var(--accent-hover); }
   gap: 8px;
   padding: 9px 18px;
   border-radius: 999px;
-  background: var(--ink);
+  background: #5f6368;
   color: #fff;
   font-size: 15px;
   font-weight: 700;
-  border: 1px solid var(--ink);
+  border: 1px solid #5f6368;
   transition: background .15s ease, color .15s ease, border-color .15s ease, transform .05s ease;
 }
 .btn:hover, .btn:focus { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn:active { transform: translateY(1px); }
 .btn .btn-icon { font-size: 1em; line-height: 1; }
+.btn-primary { background: var(--ink); border-color: var(--ink); }
+
+.demo-callout { margin: 14px 0 0; font-size: 15px; }
+.demo-callout a { color: var(--accent); font-weight: 700; text-decoration: none; }
+.demo-callout a:hover { color: var(--accent-hover); }
 
 /* ---- Teaser & figures ---- */
 .teaser, .figure {
