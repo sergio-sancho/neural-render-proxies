@@ -5,37 +5,70 @@
 
 .qcp-col { display: none; }
 
-/* The button column only makes sense in the vertical landscape strip (mobile):
-   a tall 46px drawer edge with the ? at the top, leaving the rest free.
-   Portrait's handle is a short horizontal bar with no room, and on desktop
-   the handle is hidden entirely. */
+/* Mobile: the buttons fill the visible edge of the collapsed panel — two rows
+   along the bottom in portrait, two columns on the right in landscape. The top
+   44px of the handle keeps the ? button and the grab bar. */
+body.mobile.quickbar-on {
+    --qcp-size: 44px;
+    --qcp-gap: 8px;
+    --qcp-block: calc(2 * var(--qcp-size) + var(--qcp-gap));
+    --peek: calc(44px + var(--qcp-block) + 12px + env(safe-area-inset-bottom));
+}
+body.mobile.quickbar-on .qcp-col {
+    display: grid;
+    grid-template-columns: repeat(6, var(--qcp-size));
+    grid-auto-rows: var(--qcp-size);
+    justify-content: space-evenly;
+    gap: var(--qcp-gap) 0;
+    position: absolute;
+    top: 44px; left: 0; right: 0;
+    cursor: default;
+}
+body.mobile.quickbar-on:not(.sheet-open) #sheet-handle {
+    height: calc(44px + var(--qcp-block) + 12px);
+}
+body.mobile.quickbar-on #sheet-handle .handle-bar { position: absolute; top: 20px; }
+body.mobile.quickbar-on #sheet-help-btn {
+    top: 6px; transform: none;
+    width: 32px; height: 32px;
+}
+/* The open panel has the full controls, so the shortcuts step aside. */
+body.mobile.quickbar-on.sheet-open .qcp-col { display: none; }
+
 @media (orientation: landscape) {
-    body.mobile.quickbar-on .qcp-col {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-        position: absolute;
-        left: 50%;
-        transform: translateX(-50%);
-        top: 46px;            /* clear of #sheet-help-btn (top:10) */
-        bottom: 46px;         /* symmetric with the top inset */
-        z-index: 2;
-        pointer-events: none; /* empty gaps fall through to the handle (tap = toggle sheet) */
+    body.mobile.quickbar-on {
+        /* six rows must fit the short side of a phone, browser bars included */
+        --qcp-size: clamp(32px, calc((100dvh - 64px) / 6 - var(--qcp-gap)), 44px);
+        --peek: calc(var(--qcp-block) + 16px + env(safe-area-inset-right));
     }
-    /* The grab-bar is redundant once the column fills the strip's middle. */
-    body.mobile.quickbar-on #sheet-handle .handle-bar { display: none; }
+    body.mobile.quickbar-on .qcp-col {
+        grid-template-columns: repeat(2, var(--qcp-size));
+        justify-content: center;
+        gap: var(--qcp-gap);
+        top: 48px;
+    }
+    body.mobile.quickbar-on:not(.sheet-open) #sheet-handle {
+        flex-basis: calc(var(--qcp-block) + 16px);
+        height: auto;
+    }
+    body.mobile.quickbar-on:not(.sheet-open) #sheet-handle .handle-bar {
+        width: 26px; height: 5px;
+        top: 20px; right: 12px;
+    }
+    body.mobile.quickbar-on:not(.sheet-open) #sheet-help-btn {
+        left: 8px; top: 6px; transform: none;
+    }
+    body.mobile.quickbar-on.sheet-open #sheet-handle .handle-bar { position: static; }
+    body.mobile.quickbar-on.sheet-open #sheet-help-btn { left: 7px; }
 }
 
 .qcp-btn {
-    pointer-events: auto;   /* re-enable on the buttons themselves (col is none) */
-    width: 30px; height: 30px; padding: 0;
+    width: 100%; height: 100%; padding: 0;
     display: flex; align-items: center; justify-content: center;
     border: 1px solid var(--border); border-radius: 50%;
     background: rgba(255, 255, 255, 0.08);
     color: var(--text-secondary);
-    font-size: 15px; font-weight: 700; line-height: 1;
+    font-size: 20px; font-weight: 700; line-height: 1;
     cursor: pointer; touch-action: manipulation;
     -webkit-user-select: none; user-select: none;
 }
@@ -58,7 +91,8 @@
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
     display: flex; flex-direction: column; gap: 8px;
 }
-.qcp-wheel { width: 110px; height: 110px; touch-action: none; display: block; }
+.qcp-btn svg { width: 20px; height: 20px; }
+.qcp-wheel { width: 150px; height: 150px; touch-action: none; display: block; }
 .qcp-pop-row { display: flex; align-items: center; gap: 8px; }
 .qcp-pop-label { width: 14px; color: var(--text-secondary); font: 12px/1 monospace; }
-.qcp-pop-slider { width: 150px; touch-action: none; }
+.qcp-pop .qcp-pop-slider { width: min(260px, 60vw); height: 32px; margin: 0; touch-action: none; }

@@ -101,7 +101,7 @@ export class RelightApp {
             onMouseUp: () => this._handleMouseUp(),
             onWheel: (e) => this._handleWheel(e),
             onKeyDown: (action) => this._handleKeyAction(action),
-        })
+        }, this.els.canvasArea)
 
         this.lightPanel = new LightListPanel({
             onAdd: () => this._setAddLightMode(!this._addLightMode),
@@ -389,7 +389,7 @@ export class RelightApp {
             this.els.renderCanvas.style.visibility = 'hidden'
 
             // Size canvas to native resolution, fit to container
-            this.canvas.resize(W, H, this.els.canvasArea)
+            this.canvas.resize(W, H, this.els.canvasArea, this._canvasMargin())
 
             // Init WebGPU inference (always the dual-resident fused kernel).
             this.inference = new RelightLocalInference()
@@ -723,22 +723,21 @@ export class RelightApp {
         }
     }
 
+    // Phones have no room to spare around the image.
+    _canvasMargin() {
+        return document.body.classList.contains('mobile') ? 8 : 40
+    }
+
     // Mobile gesture-controls help: slide in a semi-transparent panel
-    // (body.help-open) INSTEAD of the menu; any subsequent tap dismisses it. The
-    // dismiss listener is capture-phase and consumes the tap (so it doesn't also
-    // place a light), and is registered next frame so the opening tap doesn't
-    // immediately fire it.
+    // (body.help-open) INSTEAD of the menu; any subsequent tap dismisses it. A
+    // click rather than a pointerdown, so the card can be scrolled on small
+    // screens; the full-screen overlay keeps the tap from reaching the scene.
     _openGestureHelp() {
         document.body.classList.remove('sheet-open')   // help replaces the menu
         document.body.classList.add('help-open')
-        const dismiss = (e) => {
-            e.preventDefault()
-            e.stopPropagation()
+        document.getElementById('gesture-help').addEventListener('click', () => {
             document.body.classList.remove('help-open')
-        }
-        requestAnimationFrame(() => {
-            document.addEventListener('pointerdown', dismiss, { capture: true, once: true })
-        })
+        }, { once: true })
     }
 
     // Power handling: hidden tab parks the inference's background work;
@@ -1063,25 +1062,30 @@ export class RelightApp {
         if (!this.inference || this.currentLightPos == null) return
         if (this._selectedLightLocked()) return   // depth/radius frozen while locked
 
-        // Pen adjust-drag ended (RelightCanvas signals settle:true): fire the one
-        // deferred final refine now. During the drag every step is `transient` —
-        // it renders a draft but cancels any pending settle, so a mid-drag pause
+        // Two-finger gesture ended (RelightCanvas signals settle:true): fire the one
+        // deferred final refine now. During the gesture every step is `transient` —
+        // it renders a draft but cancels any pending settle, so a pause mid-gesture
         // can't kick off a refine that stalls the next step.
-        if (e.settle) { this._scheduleSettle(DRAG_SETTLE_MS); return }
+        if (e.settle) { this._gestureRadius = null; this._scheduleSettle(DRAG_SETTLE_MS); return }
 
         // Shift+wheel: adjust RADIUS instead of depth. Radius is a network
         // input (re-inference), so it rides the same draft + wheel-settle
-        // machinery as depth; ±5% per tick, clamped to the slider's range.
+        // machinery as depth; ±5% per tick (or the gesture's exact `scale`),
+        // clamped to the slider's range.
         if (e.shiftKey) {
             const r = this.els.radius
             const dir = e.deltaY < 0 ? 1 : -1   // scroll up = grow
+            // The slider rounds to its step, which would swallow a gesture's small
+            // increments, so a gesture carries its own unrounded value.
+            const current = (e.scale && this._gestureRadius) || parseFloat(r.value)
             const next = Math.min(parseFloat(r.max),
-                Math.max(parseFloat(r.min), parseFloat(r.value) * (1 + dir * 0.05)))
+                Math.max(parseFloat(r.min), current * (e.scale ?? (1 + dir * 0.05))))
+            if (e.scale) this._gestureRadius = next
             r.value = next
             this.els.radiusVal.textContent = next.toFixed(this._radiusDecimals(parseFloat(r.step)))
             const [px, py] = this.currentLightPos
             this._emitRender(px, py)   // draft frame with the new radius
-            if (e.transient) this._cancelSettle()   // pen adjust-drag: defer refine to drag end
+            if (e.transient) this._cancelSettle()   // refine once the gesture ends
             else this._scheduleWheelSettle()
             return
         }
@@ -1109,7 +1113,7 @@ export class RelightApp {
             if (sel && direction > 0 && sel.clamped) return
             if (sel && direction < 0 && sel.clampedInner) return
         }
-        this._depth += direction * speed * this._depth
+        this._depth *= e.scale ?? (1 + direction * speed)
         this._depth = Math.max(0.01, this._depth)
         const [px, py] = this.currentLightPos
         this._emitRender(px, py)
@@ -1117,7 +1121,7 @@ export class RelightApp {
         // draft (f16 / partial-coverage) frames — the view never upgrades to full
         // quality and a checkerboard/quarter grid would stay half-filled until the
         // next click. Debounce a final render: once the wheel goes quiet, settle.
-        if (e.transient) this._cancelSettle()   // pen adjust-drag: defer refine to drag end
+        if (e.transient) this._cancelSettle()   // refine once the gesture ends
         else this._scheduleWheelSettle()
     }
 
@@ -1144,10 +1148,9 @@ export class RelightApp {
         this._scheduleSettle(WHEEL_SETTLE_MS)
     }
 
-    // Cancel a pending settle without scheduling a new one. Used by the pen
-    // adjust-drag (transient wheels), which renders live drafts but must keep any
-    // already-armed settle — e.g. the one armed when the 2nd toggle-tap placed the
-    // light — from firing a refine mid-drag.
+    // Cancel a pending settle without scheduling a new one. Two-finger gestures
+    // render live drafts and must keep an already-armed settle from firing a
+    // refine mid-gesture.
     _cancelSettle() {
         if (this._wheelSettleTimer != null) { clearTimeout(this._wheelSettleTimer); this._wheelSettleTimer = null }
     }
@@ -1693,7 +1696,7 @@ export class RelightApp {
     _handleResize() {
         if (!this.imageSize) return
         const [H, W] = this.imageSize
-        this.canvas.resize(W, H, this.els.canvasArea)
+        this.canvas.resize(W, H, this.els.canvasArea, this._canvasMargin())
         if (this.canvas.usingWebGPU) {
             // WebGPU-present canvas: no cached ImageData; repaint via a fresh render.
             if (this._selectedLightId != null && this.currentLightPos) {

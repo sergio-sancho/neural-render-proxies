@@ -1,7 +1,7 @@
 /**
- * QuickControlPanel — optional shortcut button column in the collapsed sheet
- * handle (the always-visible 46px strip; vertical in landscape, below the ? help
- * button). A self-contained, drop-in module: it builds and injects its OWN DOM
+ * QuickControlPanel — optional shortcut buttons in the collapsed sheet handle
+ * (the always-visible edge of the panel: two rows along the bottom in portrait,
+ * two columns on the right in landscape). A self-contained, drop-in module: it builds and injects its OWN DOM
  * and stylesheet, owns its popovers, and talks to the app ONLY through the `api`
  * object passed in. It is created from a single guarded init in app.js: on by
  * default, disabled with `?quickbar=0`.
@@ -57,10 +57,12 @@ export class QuickControlPanel {
         QuickControlPanel._ensureStylesheet()
         document.body.classList.add('quickbar-on')
 
-        // Button column, absolutely centered in the strip (clear of the ? button).
-        // Injected into the handle so it rides the same collapsed strip.
+        // Button grid, below the ? button and grab bar. Injected into the handle
+        // so it rides the same collapsed strip.
         this._col = document.createElement('div')
         this._col.className = 'qcp-col'
+        // A near miss between two buttons must not open the sheet.
+        this._col.addEventListener('click', (e) => e.stopPropagation())
         const defs = [
             ['add', () => this._api.addLight()],
             ['remove', () => this._api.removeLight()],
@@ -103,6 +105,11 @@ export class QuickControlPanel {
                 e.target !== this._popover.btn) this._closePopover()
         }
         document.addEventListener('pointerdown', this._onDocDown, true)
+
+        // Rotating the phone moves the buttons out from under an open popover.
+        this._onOrientation = () => this._closePopover()
+        this._orientationQuery = window.matchMedia('(orientation: portrait)')
+        this._orientationQuery.addEventListener('change', this._onOrientation)
 
         this.refresh()
     }
@@ -156,6 +163,7 @@ export class QuickControlPanel {
     destroy() {
         this._closePopover()
         document.removeEventListener('pointerdown', this._onDocDown, true)
+        this._orientationQuery.removeEventListener('change', this._onOrientation)
         this._col.remove()
         document.body.classList.remove('quickbar-on')
     }
@@ -184,16 +192,20 @@ export class QuickControlPanel {
         this._colorWheel = null
     }
 
-    // Place the popover just LEFT of its button (the strip hugs the right edge),
-    // vertically centered on the button and clamped into the viewport.
+    // Place the popover beside the button grid, clamped into the viewport: above
+    // it in portrait, to its left in landscape. Clear of the whole grid, so no
+    // button ends up under the slider.
     _positionPopover(el, btn) {
         const r = btn.getBoundingClientRect()
+        const strip = this._col.parentElement.getBoundingClientRect()
         const pad = 8
-        el.style.right = `${Math.round(window.innerWidth - r.left + pad)}px`
-        const h = el.offsetHeight
-        let top = r.top + r.height / 2 - h / 2
-        top = Math.max(pad, Math.min(window.innerHeight - h - pad, top))
-        el.style.top = `${Math.round(top)}px`
+        const w = el.offsetWidth, h = el.offsetHeight
+        const clamp = (v, size, max) => Math.max(pad, Math.min(max - size - pad, v))
+        const portrait = window.matchMedia('(orientation: portrait)').matches
+        const left = portrait ? r.left + r.width / 2 - w / 2 : strip.left - w - pad
+        const top = portrait ? strip.top - h - pad : r.top + r.height / 2 - h / 2
+        el.style.left = `${Math.round(clamp(left, w, window.innerWidth))}px`
+        el.style.top = `${Math.round(clamp(top, h, window.innerHeight))}px`
     }
 
     _buildColorPopover(el) {

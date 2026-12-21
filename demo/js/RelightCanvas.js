@@ -11,8 +11,10 @@
 const OVERLAY_SS = 2
 
 // Touch gesture tuning
-const PINCH_GRACE_MS = 120       // wait for a possible 2nd finger before placing the light
-const PINCH_STEP_PX = 12         // finger-distance change per step (depth OR radius, per the locked axis)
+const PINCH_GRACE_MS = 200       // wait for a possible 2nd finger before placing the light
+const TWO_FINGER_SLOP_PX = 10    // movement before a two-finger gesture locks to pinch or slide
+const PINCH_MIN_DIST_PX = 40     // floor on the finger distance, so close fingers don't jump
+const SLIDE_DOUBLE_PX = 120      // two-finger slide distance that doubles / halves the size
 const TAP_SLOP_PX = 10           // max movement for a touch to still count as a tap
 const TAP_MAX_MS = 300           // max press duration for a tap
 const DOUBLE_TAP_MS = 300        // max delay between two taps
@@ -36,11 +38,8 @@ export class RelightCanvas {
         // Touch gesture state
         this._pointers = new Map()   // pointerId → {x, y, x0, y0, t0} of pressed pointers
         this._pendingTouch = null    // deferred touch-down ({event, timer}) — see attachListeners
-        this._pinchDist = null       // last two-finger distance; non-null = pinch active
-        this._pinchDebt = 0          // accumulated distance change not yet emitted as steps
-        this._2fAxis = null          // axis for the current 2-finger gesture, locked at touch-down
-                                     // from the finger-pair orientation: 'depth' (vertical pair)
-                                     // or 'radius' (horizontal pair). Both driven by pinch-distance.
+        this._twoFinger = null       // active two-finger gesture: {dist, y, mode}, where mode is
+                                     // null until locked, then 'depth' (pinch) or 'radius' (slide)
         this._lastTap = null         // {t, x, y, type} of the last tap, for double-tap detection
     }
 
@@ -81,8 +80,14 @@ export class RelightCanvas {
         ]
     }
 
-    attachListeners(handlers) {
+    /**
+     * @param {object} handlers
+     * @param {HTMLElement} [surface] element around the canvas that also accepts
+     *        two-finger gestures, so both fingers need not fit on the image
+     */
+    attachListeners(handlers, surface = this._canvas) {
         if (!this._canvas) return
+        this._surface = surface
         const { onMouseDown, onMouseMove, onMouseUp, onWheel, onKeyDown } = handlers
 
         // Pointer events (not mouse events) so touch drags work: browsers only
@@ -92,20 +97,29 @@ export class RelightCanvas {
         // move/up delivered to the canvas even outside its bounds.
         //
         // Touch gestures on top of the mouse-equivalent drag:
-        //   - two-finger pinch  → depth OR radius, chosen by ORIENTATION at
-        //     touch-down: a VERTICAL finger pair pinches DEPTH (spread = toward
-        //     camera), a HORIZONTAL pair pinches RADIUS (spread = grow). Both are
-        //     plain pinches (distance change), no rotation, and the axis is locked
-        //     for the gesture.
+        //   - two-finger pinch  → DEPTH (spread = toward camera). Depth scales
+        //     with the finger-distance ratio, so the light's on-screen size
+        //     follows the fingers.
+        //   - two-finger slide  → RADIUS (up = grow, down = shrink)
+        //     Whichever motion passes the slop first locks the gesture.
         //   - quick double tap  → 'snap_surface' (back to surface mode)
         // A touch-down is deferred by PINCH_GRACE_MS because mousedown moves the
         // light immediately — if the down fired right away, every pinch would
         // first teleport the light to the first finger. Mouse/pen skip the
         // deferral, so desktop behavior is unchanged.
 
-        const pointerDistance = () => {
+        const measurePair = () => {
             const [a, b] = [...this._pointers.values()]
-            return Math.hypot(a.x - b.x, a.y - b.y)
+            return {
+                dist: Math.max(PINCH_MIN_DIST_PX, Math.hypot(a.x - b.x, a.y - b.y)),
+                y: (a.y + b.y) / 2,
+            }
+        }
+
+        const endTwoFinger = () => {
+            const changed = this._twoFinger?.mode != null
+            this._twoFinger = null
+            if (changed) onWheel({ settle: true })
         }
 
         const clearPendingTouch = () => {
@@ -126,30 +140,28 @@ export class RelightCanvas {
 
         this._onPointerDown = (e) => {
             if (e.button !== 0) return
-            this._canvas.setPointerCapture(e.pointerId)
+            // Off the image only touch counts, and only as part of a two-finger
+            // gesture; controls layered over the surface keep their own events.
+            const onImage = e.target === this._canvas
+            if (!onImage && (e.pointerType !== 'touch' || e.target !== this._surface)) return
+            e.target.setPointerCapture(e.pointerId)
             this._pointers.set(e.pointerId, {
                 x: e.clientX, y: e.clientY,
-                x0: e.clientX, y0: e.clientY, t0: e.timeStamp,
+                x0: e.clientX, y0: e.clientY, t0: e.timeStamp, onImage,
             })
 
             if (e.pointerType === 'touch' && this._pointers.size === 2) {
-                // Second finger → pinch. The light must not move to either finger:
+                // Second finger: the light must not move to either finger, so
                 // drop a still-deferred first down, or end an already-started drag.
                 clearPendingTouch()
                 if (this.isDragging) {
                     this.isDragging = false
                     onMouseUp(e)
                 }
-                this._pinchDist = pointerDistance()
-                this._pinchDebt = 0
-                // Lock the axis from the finger-pair ORIENTATION: a more-horizontal
-                // pair pinches RADIUS, otherwise (vertical or tie) DEPTH — depth is
-                // the common axis, so ties go to it.
-                const [pa, pb] = [...this._pointers.values()]
-                this._2fAxis = Math.abs(pb.x - pa.x) > Math.abs(pb.y - pa.y) ? 'radius' : 'depth'
+                this._twoFinger = { ...measurePair(), mode: null }
                 return
             }
-            if (this._pinchDist != null) return   // 3rd+ finger: ignore
+            if (this._twoFinger || !onImage) return   // 3rd+ finger, or beside the image
 
             if (e.pointerType === 'touch') {
                 this._pendingTouch = {
@@ -167,22 +179,26 @@ export class RelightCanvas {
             const p = this._pointers.get(e.pointerId)
             if (p) { p.x = e.clientX; p.y = e.clientY }
 
-            if (this._pinchDist != null) {
+            if (this._twoFinger) {
                 if (this._pointers.size < 2) return
-                const dist = pointerDistance()
-                this._pinchDebt += dist - this._pinchDist
-                this._pinchDist = dist
-                // _2fAxis was locked at touch-down from the finger-pair orientation
-                // (horizontal → radius, vertical → depth); pinch-distance drives it.
-                // deltaY only contributes its sign: spread (debt > 0) → deltaY < 0
-                // (depth: toward camera; radius: grow). Radius rides the Shift+wheel
-                // path (shiftKey:true); both share the wall-clamp/settle machinery.
-                const shift = this._2fAxis === 'radius'
-                while (Math.abs(this._pinchDebt) >= PINCH_STEP_PX) {
-                    const dir = this._pinchDebt > 0 ? -1 : 1
-                    this._pinchDebt += dir * PINCH_STEP_PX
-                    onWheel({ deltaY: dir, shiftKey: shift })
+                const g = this._twoFinger
+                const { dist, y } = measurePair()
+                if (g.mode == null) {
+                    const pinch = Math.abs(dist - g.dist), slide = Math.abs(y - g.y)
+                    if (Math.max(pinch, slide) < TWO_FINGER_SLOP_PX) return
+                    g.mode = pinch >= slide ? 'depth' : 'radius'
+                    g.dist = dist; g.y = y   // start from here: no jump by the slop
+                    return
                 }
+                // Rides the wheel path (radius = Shift+wheel) with an exact scale
+                // factor instead of a fixed step. `transient` holds the full-quality
+                // render back until the fingers lift.
+                const isRadius = g.mode === 'radius'
+                const scale = isRadius ? Math.pow(2, (g.y - y) / SLIDE_DOUBLE_PX) : g.dist / dist
+                g.dist = dist; g.y = y
+                if (scale === 1) return
+                const outward = isRadius ? scale < 1 : scale > 1
+                onWheel({ deltaY: outward ? 1 : -1, shiftKey: isRadius, scale, transient: true })
                 return
             }
 
@@ -202,7 +218,7 @@ export class RelightCanvas {
         // (instead of wiping the chain). Touch only — pen is a plain pointer.
         const detectDoubleTap = (e, p) => {
             if (e.pointerType !== 'touch') return
-            const isTap = p && e.timeStamp - p.t0 < TAP_MAX_MS &&
+            const isTap = p && p.onImage && e.timeStamp - p.t0 < TAP_MAX_MS &&
                 Math.hypot(e.clientX - p.x0, e.clientY - p.y0) <= TAP_SLOP_PX
             if (!isTap) { this._lastTap = null; return }   // a real drag breaks the chain
             const last = this._lastTap
@@ -219,14 +235,9 @@ export class RelightCanvas {
             const p = this._pointers.get(e.pointerId)
             this._pointers.delete(e.pointerId)
 
-            if (this._pinchDist != null) {
-                if (this._pointers.size >= 2) {
-                    this._pinchDist = pointerDistance()   // re-anchor to the surviving pair (keep the locked axis)
-                } else {
-                    this._pinchDist = null
-                    this._pinchDebt = 0
-                    this._2fAxis = null
-                }
+            if (this._twoFinger) {
+                if (this._pointers.size >= 2) Object.assign(this._twoFinger, measurePair())   // re-anchor to the surviving pair
+                else endTwoFinger()
                 this._lastTap = null
                 return
             }
@@ -246,14 +257,10 @@ export class RelightCanvas {
         // isDragging/pinch state sticks. button is -1 here, so no button guard.
         this._onPointerCancel = (e) => {
             const p = this._pointers.get(e.pointerId)   // capture the down record before deleting
-            const wasPinch = this._pinchDist != null
+            const wasPinch = this._twoFinger != null
             this._pointers.delete(e.pointerId)
             clearPendingTouch()
-            if (this._pointers.size < 2) {
-                this._pinchDist = null
-                this._pinchDebt = 0
-                this._2fAxis = null
-            }
+            if (wasPinch && this._pointers.size < 2) endTwoFinger()
             if (this.isDragging) {
                 this.isDragging = false
                 onMouseUp(e)
@@ -307,20 +314,20 @@ export class RelightCanvas {
             if (e.key === 'b') onKeyDown({ type: 'compare', down: false })
         }
 
-        this._canvas.addEventListener('pointerdown', this._onPointerDown)
-        this._canvas.addEventListener('pointermove', this._onPointerMove)
-        this._canvas.addEventListener('pointerup', this._onPointerUp)
-        this._canvas.addEventListener('pointercancel', this._onPointerCancel)
+        this._surface.addEventListener('pointerdown', this._onPointerDown)
+        this._surface.addEventListener('pointermove', this._onPointerMove)
+        this._surface.addEventListener('pointerup', this._onPointerUp)
+        this._surface.addEventListener('pointercancel', this._onPointerCancel)
         this._canvas.addEventListener('wheel', this._onWheel, { passive: false })
         window.addEventListener('keydown', this._onKeyDown)
         window.addEventListener('keyup', this._onKeyUp)
     }
 
     detachListeners() {
-        if (this._canvas && this._onPointerDown) this._canvas.removeEventListener('pointerdown', this._onPointerDown)
-        if (this._canvas && this._onPointerMove) this._canvas.removeEventListener('pointermove', this._onPointerMove)
-        if (this._canvas && this._onPointerUp) this._canvas.removeEventListener('pointerup', this._onPointerUp)
-        if (this._canvas && this._onPointerCancel) this._canvas.removeEventListener('pointercancel', this._onPointerCancel)
+        if (this._surface && this._onPointerDown) this._surface.removeEventListener('pointerdown', this._onPointerDown)
+        if (this._surface && this._onPointerMove) this._surface.removeEventListener('pointermove', this._onPointerMove)
+        if (this._surface && this._onPointerUp) this._surface.removeEventListener('pointerup', this._onPointerUp)
+        if (this._surface && this._onPointerCancel) this._surface.removeEventListener('pointercancel', this._onPointerCancel)
         if (this._canvas && this._onWheel) this._canvas.removeEventListener('wheel', this._onWheel)
         if (this._onKeyDown) window.removeEventListener('keydown', this._onKeyDown)
         if (this._onKeyUp) window.removeEventListener('keyup', this._onKeyUp)
@@ -338,24 +345,23 @@ export class RelightCanvas {
             this._pendingTouch = null
         }
         this._pointers.clear()
-        this._pinchDist = null
-        this._pinchDebt = 0
-        this._2fAxis = null
+        this._twoFinger = null
         this._lastTap = null
     }
 
     /**
      * Set the native render resolution and scale the display to fit `container`,
      * preserving aspect ratio. The overlay canvas tracks the display size.
+     * `margin` is the total free space kept around the image, in CSS px.
      */
-    resize(width, height, container) {
+    resize(width, height, container, margin = 40) {
         if (!this._canvas) return
         this._canvas.width = width
         this._canvas.height = height
 
         if (container) {
-            const maxW = container.clientWidth - 40
-            const maxH = container.clientHeight - 40
+            const maxW = container.clientWidth - margin
+            const maxH = container.clientHeight - margin
             const scale = Math.min(maxW / width, maxH / height)
             const displayW = Math.max(1, Math.round(width * scale))
             const displayH = Math.max(1, Math.round(height * scale))
